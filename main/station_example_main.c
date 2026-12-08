@@ -221,7 +221,6 @@ void app_main(void)
 
     ESP_LOGI(TAG, "ESP_WIFI_MODE_STA");
 
-    //FROM HERE
     gpio_config_t io_conf = {
     .pin_bit_mask = (1ULL << GPIO_NUM_4),
     .mode = GPIO_MODE_INPUT,
@@ -231,13 +230,25 @@ void app_main(void)
     };
 
     ESP_ERROR_CHECK(gpio_config(&io_conf));
-    //TO HERE
 
     wifi_init_sta();
 
-    int pin_state = gpio_get_level(GPIO_NUM_4);
-    const char *message = (pin_state == 1) ? "on" : "off";
+    bool isWindowClosed = false;
+    bool wasWindowClosed = false;
 
-    ESP_LOGI(TAG, "GPIO4 state: %d; sending: %s", pin_state, message);
-    send_ntfy_notification(message);
+    while(1)
+    {
+        isWindowClosed = true;
+
+        for (int i=0; i<6400000; i++)
+        {
+            isWindowClosed &= gpio_get_level(GPIO_NUM_4); //one low read will set window as open
+            if (i % 100000 == 0) vTaskDelay(1);
+        }
+
+        //if new state is different send ntfy
+        if(wasWindowClosed != isWindowClosed) send_ntfy_notification(isWindowClosed ? "The window was closed" : "The window was opened");       
+        ESP_LOGI(TAG, "GPIO4 state: %d", isWindowClosed);
+        wasWindowClosed = isWindowClosed;
+    }
 }
